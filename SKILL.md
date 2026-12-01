@@ -409,6 +409,86 @@ dest / serverName :
 
 **同时提醒用户**：`config.yaml` 改动前必须备份，本地已有 `.bak` 系列文件，不要覆盖。
 
+### 10.1 【强制】必须交付三份「可直接粘贴」的成品
+
+**不要让用户自己找占位符替换。** 执行者必须用实际生成的参数，把下面三份内容**填好了再交给用户**，用户只做复制粘贴。
+
+---
+
+#### 成品 ①：iPhone sing-box 配置（整段 JSON，用户粘进 App 就完事）
+
+把附录 B.3 模板里的 `VPS_IP` / `UUID` / `PUBLIC_KEY` / `SHORT_ID` 全部替换成实际值，输出**完整可用的 JSON**，并在前面标注：
+
+> 打开 sing-box → 配置 → 新建 → 粘贴以下内容 → 保存 → 启用 → 允许添加 VPN 配置
+
+替换对照：
+
+| 占位符 | 取自 |
+|---|---|
+| `VPS_IP` | 第 1 节确认的 VPS IP |
+| `UUID` | 4.2 生成的 UUID |
+| `PUBLIC_KEY` | 4.2 生成的 x25519 **公钥**（不是私钥） |
+| `SHORT_ID` | 4.2 生成的 ShortId |
+
+---
+
+#### 成品 ②：电脑 mihomo 节点块（粘贴进 `proxies:` 下）
+
+同样填好实际值，输出可直接粘贴的 YAML：
+
+```yaml
+  - name: "🇸🇬自建VPS"
+    type: vless
+    server: <实际IP>
+    port: 443
+    uuid: <实际UUID>
+    network: tcp
+    tls: true
+    udp: true
+    flow: xtls-rprx-vision
+    servername: www.microsoft.com
+    reality-opts:
+      public-key: <实际公钥>
+      short-id: <实际ShortId>
+    client-fingerprint: chrome
+```
+
+**并说明插入位置**：`config.yaml` 的 `proxies:` 列表末尾，缩进 2 空格，与现有节点同级。
+
+---
+
+#### 成品 ③：一键验证脚本（用户复制到 PowerShell 直接跑）
+
+生成一段把六项检查串起来的命令，用户粘贴执行就能看到全绿/全红：
+
+```powershell
+# 自建节点验证 · 六项
+$p = 'http://127.0.0.1:7899'
+Write-Host "1) 出口国家" -ForegroundColor Cyan
+(curl.exe -s --max-time 15 -x $p https://ipinfo.io/json | ConvertFrom-Json) | Select-Object ip,country,org
+Write-Host "2) Google 可达" -ForegroundColor Cyan
+curl.exe -s -o NUL --max-time 20 -x $p -w "  google: %{http_code}`n" -L https://www.google.com/
+Write-Host "3) Claude API" -ForegroundColor Cyan
+curl.exe -s -o NUL --max-time 20 -x $p -w "  anthropic: %{http_code}`n" https://api.anthropic.com/v1/messages
+Write-Host "4) Gemini API" -ForegroundColor Cyan
+curl.exe -s -o NUL --max-time 20 -x $p -w "  gemini: %{http_code}`n" https://generativelanguage.googleapis.com/v1beta/models
+Write-Host "5) 下载带宽" -ForegroundColor Cyan
+$s = curl.exe -s -o NUL --max-time 30 -x $p -w "%{speed_download}" "https://speed.cloudflare.com/__down?bytes=10000000"
+Write-Host "  $([math]::Round([double]$s/1MB,2)) MB/s"
+Write-Host "6) 国内分流未坏（不走代理）" -ForegroundColor Cyan
+curl.exe -s --max-time 8 http://cip.cc | Select-Object -First 4
+```
+
+**判定标准**：1 是 `SG`、2 是 `200`、3 是 `405/401`、4 是 `403`、5 ≥ `5 MB/s`、6 显示真实国内 IP。
+
+---
+
+#### 成品 ④（可选）：iPhone 上的分流说明
+
+告诉用户 sing-box 那段 JSON 已经内置了 `geosite:cn / geoip:cn → direct`，**国内 App 自动直连，不需要额外配置**。
+
+---
+
 ---
 
 ## 附：与现有环境的衔接
@@ -451,6 +531,10 @@ dest / serverName :
 **最实际的是第 1 条** —— sing-box 免费，注册外区 ID 后直接下载，不涉及付款。
 
 ### B.3 sing-box 配置（免费方案，推荐）
+
+> **执行者注意：这一节只是模板。**
+> 交付时必须按 **第 10.1 节「成品 ①」** 的要求，把 4 个占位符替换成真实参数，输出一份**完整可粘贴的 JSON**。
+> **不要把带占位符的模板原样丢给用户。**
 
 App 内新建配置，粘贴下面这段（替换 4 个占位符）：
 
