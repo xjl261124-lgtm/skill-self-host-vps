@@ -357,9 +357,11 @@ Start-Process -FilePath 'D:\360\clash\Clash Verge\verge-mihomo.exe' -ArgumentLis
 | 项 | 金额 / 频率 |
 |---|---|
 | VPS | $6/月 ≈ ¥43 |
-| 流量 | 1 TB/月（YouTube 4K 约 7GB/小时，够 140 小时） |
+| 流量 | **实际用量 200 GB/月足够**（4K 每小时 7 GB，200 GB ≈ 28 小时 4K；1080p 每小时 1.5 GB，≈130 小时）。但 $6 档 VPS 起步就是 500 GB～1 TB，不用为流量加钱 |
 | 维护 | 几乎为零；内核会随系统更新 |
 | IP 被墙 | 换 IP（Vultr 免费数次），或销毁重建 |
+
+**流量选型结论**：买最便宜的 $6 档（通常 1 TB）即可，200 GB 的用量对 AI 对话 + 视频娱乐完全够，不用担心超额。
 
 ### 日常运维三条命令
 
@@ -422,3 +424,127 @@ dest / serverName :
 **本 skill 只做「加节点」，不动以上任何机制。**
 
 接入后，`speedtest.ps1` 会自动把新节点纳入候选（因为节点名含「新加坡」），无需改脚本。若希望它优先选自建节点，把节点名改成含「新加坡」字样即可。
+
+---
+
+## 附录 B：iPhone / 移动端接入
+
+电脑配好之后，手机需要单独装客户端。**电脑和手机共用同一个 UUID**，不需要在服务器上额外配置。
+
+### B.1 客户端选择
+
+| 客户端 | 价格 | Reality | 备注 |
+|---|---|---|---|
+| **sing-box** | 免费 | ✅ | 官方 App Store 有，但需外区账号 |
+| **Shadowrocket（小火箭）** | ¥18 买断 | ✅ | 最主流，配置最直观 |
+| Stash | ¥50+/年 | ✅ | 功能强，规则细 |
+| Loon | ¥60+ | ✅ | 偏进阶 |
+
+**关键前提：中国区 App Store 已全部下架这些客户端。** 必须有**外区 Apple ID**（美区 / 新加坡区 / 港区）才能下载。
+
+### B.2 没有外区 Apple ID 时的三个选择
+
+1. **注册一个**：地址填外区、付款方式选「无」，部分客户端（如 sing-box）免费下载不需要付款方式
+2. **继续用机场的 App**：狗狗加速这类机场自带客户端，自建节点只在电脑上用
+3. **TestFlight**：部分客户端偶尔开放测试名额，不稳定
+
+**最实际的是第 1 条** —— sing-box 免费，注册外区 ID 后直接下载，不涉及付款。
+
+### B.3 sing-box 配置（免费方案，推荐）
+
+App 内新建配置，粘贴下面这段（替换 4 个占位符）：
+
+```json
+{
+  "log": { "level": "warn" },
+  "dns": {
+    "servers": [
+      { "tag": "remote", "address": "https://1.1.1.1/dns-query", "detour": "vps" },
+      { "tag": "local", "address": "223.5.5.5", "detour": "direct" }
+    ],
+    "rules": [
+      { "geosite": ["cn"], "server": "local" },
+      { "geoip": ["cn"], "server": "local" }
+    ],
+    "final": "remote"
+  },
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "inet4_address": "172.19.0.1/30",
+      "auto_route": true,
+      "strict_route": true,
+      "sniff": true
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "vless",
+      "tag": "vps",
+      "server": "VPS_IP",
+      "server_port": 443,
+      "uuid": "UUID",
+      "flow": "xtls-rprx-vision",
+      "tls": {
+        "enabled": true,
+        "server_name": "www.microsoft.com",
+        "utls": { "enabled": true, "fingerprint": "chrome" },
+        "reality": {
+          "enabled": true,
+          "public_key": "PUBLIC_KEY",
+          "short_id": "SHORT_ID"
+        }
+      }
+    },
+    { "type": "direct", "tag": "direct" }
+  ],
+  "route": {
+    "rules": [
+      { "geosite": ["cn"], "outbound": "direct" },
+      { "geoip": ["cn"], "outbound": "direct" }
+    ],
+    "final": "vps",
+    "auto_detect_interface": true
+  }
+}
+```
+
+保存 → 启用 → 首次会弹「添加 VPN 配置」，允许即可。
+
+**上面这段已经内置了国内直连规则**（geosite:cn / geoip:cn → direct），不用额外配。
+
+### B.4 Shadowrocket 配置（付费方案）
+
+右上角 `+` → 类型选 **VLESS**，逐项填：
+
+```
+地址        VPS_IP
+端口        443
+UUID        你的 UUID
+传输        tcp
+TLS         开
+Reality     开
+ServerName  www.microsoft.com
+PublicKey   你的 Public key
+ShortId     你的 ShortId
+Flow        xtls-rprx-vision
+```
+
+保存后选中节点 → 全局路由选「配置」（自己写规则）或直接用默认。
+
+### B.5 手机上的注意事项
+
+| 项 | 说明 |
+|---|---|
+| **UUID 共用** | 手机和电脑用同一个，不用在服务器端加第二个 |
+| **同时在线的连接数** | Xray 默认不限，自己两三台设备完全没问题 |
+| **VPN 图标常驻** | iOS 正常现象，不代表在跑流量 |
+| **电量** | 分流正确的话（国内直连）耗电和平时差别不大 |
+| **5G / WiFi 切换** | 会自动重连，偶尔需要手动关开一次 VPN |
+
+### B.6 手机端不能做的事
+
+**不要把这个节点分享给别人。** 手机上「分享配置」「导出节点」这类功能都不要用 —— 一旦分享出去，就变成「给他人提供」的行为，性质从行政违法跳到刑事（刑法第 225 条）。
+
+**只在自己的设备之间使用**（电脑 + 手机 + 平板），这是安全的。
