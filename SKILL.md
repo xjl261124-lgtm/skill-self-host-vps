@@ -538,16 +538,23 @@ curl.exe -s --max-time 8 http://cip.cc | Select-Object -First 4
 
 App 内新建配置，粘贴下面这段（替换 4 个占位符）。
 
-**这套配置是「白名单模式」**：
+**这套配置是「智能分流」——不需要维护任何名单**：
 
-| 行为 | 说明 |
-|---|---|
-| **默认** | `final: "direct"` —— **全部直连**，不经过代理 |
-| **只有列出的域名** | 走代理（OpenAI / Anthropic / Google / YouTube / GitHub / xAI / Antigravity） |
-| **微信、淘宝、B站、银行 App** | **完全不经过代理**，速度和不开 VPN 一样 |
-| 遇到没列出的国外站打不开 | 把域名加进 `route.rules` 的某个 `domain_suffix` 数组里 |
+| 流量类型 | 走向 | 说明 |
+|---|---|---|
+| **国内域名 / 国内 IP** | **直连** | `geosite:cn` + `geoip:cn` 自动识别，微信 / 淘宝 / B站 / 银行 App 完全不经过代理 |
+| **其他所有流量** | **走代理** | `final: "vps"` —— 国内外网站自动判断，不用手动加 |
+| **内网 / 私有地址** | 直连 | `geoip:private` |
+| **.cn 域名** | 直连 | `domain_suffix: [".cn"]` |
 
-**注意**：`domain_suffix: ["google.com"]` 会自动匹配所有子域（`gemini.google.com`、`mail.google.com` 等），不需要逐个列出。
+**为什么这样最省心**：
+
+- 国内的能直连 → 不变慢
+- 国外的连不上 → 自动走代理
+- **新增任何国外网站都不需要改配置**
+- 唯一需要手动加的情况：某个国内网站被 `geosite:cn` 漏掉了（极少见），补一行 `{ "domain_suffix": ["xxx.com"], "outbound": "direct" }` 即可
+
+**DNS 也做了对应处理**：国内域名用 `223.5.5.5`（秒回），国外用 `1.1.1.1` 走代理（防污染）。
 
 ```json
 {
@@ -559,17 +566,10 @@ App 内新建配置，粘贴下面这段（替换 4 个占位符）。
       { "tag": "local",  "address": "223.5.5.5", "detour": "direct" }
     ],
     "rules": [
-      { "domain_suffix": [
-          "google.com", "googleapis.com", "googleusercontent.com", "gstatic.com", "gvt1.com",
-          "youtube.com", "googlevideo.com", "ytimg.com",
-          "openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com",
-          "anthropic.com", "claude.ai",
-          "github.com", "githubusercontent.com", "githubassets.com",
-          "x.ai", "x.com", "grok.com",
-          "antigravity.google", "openrouter.ai"
-      ], "server": "remote" }
+      { "geosite": ["cn"], "server": "local" },
+      { "geoip": ["cn"], "server": "local" }
     ],
-    "final": "local"
+    "final": "remote"
   },
 
   "inbounds": [
@@ -607,15 +607,12 @@ App 内新建配置，粘贴下面这段（替换 4 个占位符）。
 
   "route": {
     "rules": [
-      { "domain_suffix": ["openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com"], "outbound": "vps" },
-      { "domain_suffix": ["anthropic.com", "claude.ai", "claude.com"], "outbound": "vps" },
-      { "domain_suffix": ["google.com", "googleapis.com", "gstatic.com", "googleusercontent.com", "ggpht.com", "gvt1.com", "gvt2.com"], "outbound": "vps" },
-      { "domain_suffix": ["youtube.com", "youtu.be", "ytimg.com", "googlevideo.com"], "outbound": "vps" },
-      { "domain_suffix": ["antigravity.google", "openrouter.ai"], "outbound": "vps" },
-      { "domain_suffix": ["github.com", "githubusercontent.com", "githubassets.com"], "outbound": "vps" },
-      { "domain_suffix": ["x.ai", "grok.com", "x.com", "twitter.com"], "outbound": "vps" }
+      { "geoip": ["private"], "outbound": "direct" },
+      { "domain_suffix": [".cn"], "outbound": "direct" },
+      { "geosite": ["cn"], "outbound": "direct" },
+      { "geoip": ["cn"], "outbound": "direct" }
     ],
-    "final": "direct",
+    "final": "vps",
     "auto_detect_interface": true
   }
 }
