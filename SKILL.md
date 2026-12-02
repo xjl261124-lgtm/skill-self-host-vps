@@ -536,22 +536,42 @@ curl.exe -s --max-time 8 http://cip.cc | Select-Object -First 4
 > 交付时必须按 **第 10.1 节「成品 ①」** 的要求，把 4 个占位符替换成真实参数，输出一份**完整可粘贴的 JSON**。
 > **不要把带占位符的模板原样丢给用户。**
 
-App 内新建配置，粘贴下面这段（替换 4 个占位符）：
+App 内新建配置，粘贴下面这段（替换 4 个占位符）。
+
+**这套配置是「白名单模式」**：
+
+| 行为 | 说明 |
+|---|---|
+| **默认** | `final: "direct"` —— **全部直连**，不经过代理 |
+| **只有列出的域名** | 走代理（OpenAI / Anthropic / Google / YouTube / GitHub / xAI / Antigravity） |
+| **微信、淘宝、B站、银行 App** | **完全不经过代理**，速度和不开 VPN 一样 |
+| 遇到没列出的国外站打不开 | 把域名加进 `route.rules` 的某个 `domain_suffix` 数组里 |
+
+**注意**：`domain_suffix: ["google.com"]` 会自动匹配所有子域（`gemini.google.com`、`mail.google.com` 等），不需要逐个列出。
 
 ```json
 {
   "log": { "level": "warn" },
+
   "dns": {
     "servers": [
       { "tag": "remote", "address": "https://1.1.1.1/dns-query", "detour": "vps" },
-      { "tag": "local", "address": "223.5.5.5", "detour": "direct" }
+      { "tag": "local",  "address": "223.5.5.5", "detour": "direct" }
     ],
     "rules": [
-      { "geosite": ["cn"], "server": "local" },
-      { "geoip": ["cn"], "server": "local" }
+      { "domain_suffix": [
+          "google.com", "googleapis.com", "googleusercontent.com", "gstatic.com", "gvt1.com",
+          "youtube.com", "googlevideo.com", "ytimg.com",
+          "openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com",
+          "anthropic.com", "claude.ai",
+          "github.com", "githubusercontent.com", "githubassets.com",
+          "x.ai", "x.com", "grok.com",
+          "antigravity.google", "openrouter.ai"
+      ], "server": "remote" }
     ],
-    "final": "remote"
+    "final": "local"
   },
+
   "inbounds": [
     {
       "type": "tun",
@@ -562,6 +582,7 @@ App 内新建配置，粘贴下面这段（替换 4 个占位符）：
       "sniff": true
     }
   ],
+
   "outbounds": [
     {
       "type": "vless",
@@ -583,12 +604,18 @@ App 内新建配置，粘贴下面这段（替换 4 个占位符）：
     },
     { "type": "direct", "tag": "direct" }
   ],
+
   "route": {
     "rules": [
-      { "geosite": ["cn"], "outbound": "direct" },
-      { "geoip": ["cn"], "outbound": "direct" }
+      { "domain_suffix": ["openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com"], "outbound": "vps" },
+      { "domain_suffix": ["anthropic.com", "claude.ai", "claude.com"], "outbound": "vps" },
+      { "domain_suffix": ["google.com", "googleapis.com", "gstatic.com", "googleusercontent.com", "ggpht.com", "gvt1.com", "gvt2.com"], "outbound": "vps" },
+      { "domain_suffix": ["youtube.com", "youtu.be", "ytimg.com", "googlevideo.com"], "outbound": "vps" },
+      { "domain_suffix": ["antigravity.google", "openrouter.ai"], "outbound": "vps" },
+      { "domain_suffix": ["github.com", "githubusercontent.com", "githubassets.com"], "outbound": "vps" },
+      { "domain_suffix": ["x.ai", "grok.com", "x.com", "twitter.com"], "outbound": "vps" }
     ],
-    "final": "vps",
+    "final": "direct",
     "auto_detect_interface": true
   }
 }
