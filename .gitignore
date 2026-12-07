@@ -1,0 +1,6 @@
+iphone-singbox.json
+LOCAL_STATE.json
+*secret*
+*.env
+*.bak*
+tmp/

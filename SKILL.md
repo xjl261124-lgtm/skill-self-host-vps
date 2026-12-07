@@ -1,5 +1,6 @@
 # Skill · 自建新加坡 VPS 代理（Xray VLESS + Reality）
 
+> **断网急救提示**：如果当前代理已断开、无法连上外网模型，请直接阅读同仓库的 [RESCUE_SKILL.md](./RESCUE_SKILL.md)（专为本地直连运行的 DeepSeek Harness 编写：含本机账本路径、破代理死锁、30 秒四级诊断与先开后删换 IP SOP）。
 > 把这个文件整个交给 AI，说「按这个 skill 执行，先复述你的执行计划再动手」。
 > 全程约 60 分钟，其中服务器操作 30 分钟，客户端接入 15 分钟，验证 15 分钟。
 
@@ -186,10 +187,10 @@ echo "net.ipv6.conf.default.disable_ipv6=1" >> /etc/sysctl.conf
 
 ## 4. 阶段三：部署 Xray + Reality
 
-### 4.1 安装 Xray
+### 4.1 安装 Xray（锁定 v26.7.28，避免 v26.9.8+ 强制 MLKEM 导致手机客户端握手失败）
 
 ```bash
-bash -c "$(curl -L https://github.com/XTLS/Xray-install/raw/main/install-release.sh)" @ install
+bash -c "$(curl -L https://github.com/XTLS/Xray-install/raw/main/install-release.sh)" @ install --version v26.7.28
 # 验证
 xray version
 ```
@@ -224,18 +225,17 @@ openssl rand -hex 8
 - 不是 Cloudflare 中转（否则握手特征异常）
 - 与 VPS 地理位置接近（延迟自然）
 
-**推荐**：
+**推荐**（避开 `www.microsoft.com` / `www.apple.com`，Xray 官方会告警易招致 GFW 封锁）：
 
 | dest | serverName | 说明 |
 |---|---|---|
-| `www.microsoft.com:443` | `www.microsoft.com` | 微软自家 CDN，全球节点多 |
-| `www.apple.com:443` | `www.apple.com` | 稳定 |
-| `www.lovelive-anime.jp:443` | 同左 | 社区常用，但需测试可用性 |
+| `addons.mozilla.org:443` | `addons.mozilla.org` | Fastly 新加坡本地节点，TLS 1.3 + H2，无 Xray 告警 |
+| `www.singtel.com:443` | `www.singtel.com` | 新加坡本地电信官网备选 |
 
 **验证 dest 可用**：
 
 ```bash
-curl -I --tlsv1.3 https://www.microsoft.com
+curl -I --tlsv1.3 https://addons.mozilla.org
 # 期望：HTTP/2 200
 ```
 
@@ -265,10 +265,11 @@ curl -I --tlsv1.3 https://www.microsoft.com
         "security": "reality",
         "realitySettings": {
           "show": false,
-          "dest": "www.microsoft.com:443",
+          "dest": "addons.mozilla.org:443",
           "xver": 0,
-          "serverNames": ["www.microsoft.com"],
+          "serverNames": ["addons.mozilla.org"],
           "privateKey": "在这里填Private key",
+          "minClientVer": "1.0.0",
           "shortIds": ["在这里填ShortId"]
         }
       },
@@ -319,23 +320,24 @@ journalctl -u xray -n 50 --no-pager
 打开本地 mihomo 配置（默认 `D:\360\clash\mihomo\config.yaml`），在 `proxies:` 下追加：
 
 ```yaml
-  - name: "🇸🇬自建VPS"
-    type: vless
-    server: <VPS_IP>
-    port: 443
-    uuid: <UUID>
-    network: tcp
-    tls: true
-    udp: true
-    flow: xtls-rprx-vision
-    servername: www.microsoft.com
-    reality-opts:
-      public-key: <Public key>
-      short-id: <ShortId>
-    client-fingerprint: chrome
+    - name: "🇸🇬新加坡-自建VPS"
+      type: vless
+      server: <VPS_IP>
+      port: 443
+      uuid: <UUID>
+      network: tcp
+      tls: true
+      udp: true
+      flow: xtls-rprx-vision
+      servername: addons.mozilla.org
+      reality-opts:
+        public-key: <Public key>
+        short-id: <ShortId>
+        support-x25519mlkem768: true
+      client-fingerprint: chrome
 ```
 
-**注意缩进**：`- name:` 前是 2 个空格，其余字段 4 个空格，与现有节点保持一致。
+**注意缩进**：`- name:` 前是 4 个空格，节点字段 6 个空格，`reality-opts` 子项 8 个空格（与现有 `config.yaml` 保持一致；必须先用 `-t` 校验通过再替换正式文件）。
 
 ### 5.2 加入策略组
 
@@ -495,23 +497,24 @@ dest / serverName :
 同样填好实际值，输出可直接粘贴的 YAML：
 
 ```yaml
-  - name: "🇸🇬自建VPS"
-    type: vless
-    server: <实际IP>
-    port: 443
-    uuid: <实际UUID>
-    network: tcp
-    tls: true
-    udp: true
-    flow: xtls-rprx-vision
-    servername: www.microsoft.com
-    reality-opts:
-      public-key: <实际公钥>
-      short-id: <实际ShortId>
-    client-fingerprint: chrome
+    - name: "🇸🇬新加坡-自建VPS"
+      type: vless
+      server: <实际IP>
+      port: 443
+      uuid: <实际UUID>
+      network: tcp
+      tls: true
+      udp: true
+      flow: xtls-rprx-vision
+      servername: addons.mozilla.org
+      reality-opts:
+        public-key: <实际公钥>
+        short-id: <实际ShortId>
+        support-x25519mlkem768: true
+      client-fingerprint: chrome
 ```
 
-**并说明插入位置**：`config.yaml` 的 `proxies:` 列表末尾，缩进 2 空格，与现有节点同级。
+**并说明插入位置**：`config.yaml` 的 `proxies:` 列表下，`- name:` 缩进 4 空格、字段 6 空格、`reality-opts` 子项 8 空格，改完必须跑 `verge-mihomo.exe -t` 校验通过再替换。
 
 ---
 
@@ -588,70 +591,63 @@ curl.exe -s --max-time 8 http://cip.cc | Select-Object -First 4
 
 **最实际的是第 1 条** —— sing-box 免费，注册外区 ID 后直接下载，不涉及付款。
 
-### B.3 sing-box 配置（免费方案，推荐）
+### B.3 sing-box 1.14+ 配置（防 iOS 50MB 爆内存 + 禁 QUIC 版）
 
 > **执行者注意：这一节只是模板。**
 > 交付时必须按 **第 10.1 节「成品 ①」** 的要求，把 4 个占位符替换成真实参数，输出一份**完整可粘贴的 JSON**。
 > **不要把带占位符的模板原样丢给用户。**
+> 若用户愿意使用 **Shadowrocket / Streisand**，优先给标准 `vless://` 链接，iOS 长期稳定性更高。
 
-App 内新建配置，粘贴下面这段（替换 4 个占位符）。
-
-**这套配置是「智能分流」——不需要维护任何名单**：
-
-| 流量类型 | 走向 | 说明 |
-|---|---|---|
-| **国内域名 / 国内 IP** | **直连** | `geosite:cn` + `geoip:cn` 自动识别，微信 / 淘宝 / B站 / 银行 App 完全不经过代理 |
-| **其他所有流量** | **走代理** | `final: "vps"` —— 国内外网站自动判断，不用手动加 |
-| **内网 / 私有地址** | 直连 | `geoip:private` |
-| **.cn 域名** | 直连 | `domain_suffix: [".cn"]` |
-
-**为什么这样最省心**：
-
-- 国内的能直连 → 不变慢
-- 国外的连不上 → 自动走代理
-- **新增任何国外网站都不需要改配置**
-- 唯一需要手动加的情况：某个国内网站被 `geosite:cn` 漏掉了（极少见），补一行 `{ "domain_suffix": ["xxx.com"], "outbound": "direct" }` 即可
-
-**DNS 也做了对应处理**：国内域名用 `223.5.5.5`（秒回），国外用 `1.1.1.1` 走代理（防污染）。
+App 内新建配置，粘贴下面这段（已移除 11 万条臃肿的 `geosite-cn.srs` 防止触发 iOS 50MB 杀进程，改用高频国内域名内联 + 仅 85KB 的 `geoip-cn.srs` 兜底，并开启 `cache_file` 与 `{ "protocol": "quic", "action": "reject" }`）：
 
 ```json
 {
   "log": { "level": "warn" },
-
   "dns": {
     "servers": [
-      { "tag": "remote", "address": "https://1.1.1.1/dns-query", "detour": "vps" },
-      { "tag": "local",  "address": "223.5.5.5", "detour": "direct" }
+      { "type": "udp", "tag": "local", "server": "223.5.5.5" },
+      { "type": "https", "tag": "remote", "server": "1.1.1.1", "detour": "proxy" }
     ],
     "rules": [
-      { "geosite": ["cn"], "server": "local" },
-      { "geoip": ["cn"], "server": "local" }
+      {
+        "domain_suffix": [
+          ".cn",
+          "baidu.com", "qq.com", "weixin.qq.com", "wechat.com", "tencent.com", "gtimg.cn", "myqcloud.com",
+          "taobao.com", "tmall.com", "alicdn.com", "alipay.com", "aliyun.com", "1688.com",
+          "jd.com", "360buyimg.com", "pinduoduo.com", "yangkeduo.com",
+          "douyin.com", "iesdouyin.com", "snssdk.com", "toutiao.com", "bytedance.com", "byteimg.com", "zijieapi.com",
+          "bilibili.com", "bilivideo.com", "hdslb.com",
+          "xiaohongshu.com", "xhscdn.com", "weibo.com", "sinaimg.cn", "zhihu.com", "zhimg.com",
+          "163.com", "126.net", "netease.com", "meituan.com", "dianping.com", "didiglobal.com",
+          "icloud.com", "icloud-content.com", "mzstatic.com", "cdn-apple.com", "apple.com"
+        ],
+        "server": "local"
+      }
     ],
-    "final": "remote"
+    "final": "remote",
+    "cache_capacity": 4096
   },
-
   "inbounds": [
     {
       "type": "tun",
       "tag": "tun-in",
-      "inet4_address": "172.19.0.1/30",
+      "address": ["172.19.0.1/30"],
+      "mtu": 1400,
       "auto_route": true,
-      "strict_route": true,
-      "sniff": true
+      "strict_route": false
     }
   ],
-
   "outbounds": [
     {
       "type": "vless",
-      "tag": "vps",
+      "tag": "proxy",
       "server": "VPS_IP",
       "server_port": 443,
       "uuid": "UUID",
       "flow": "xtls-rprx-vision",
       "tls": {
         "enabled": true,
-        "server_name": "www.microsoft.com",
+        "server_name": "addons.mozilla.org",
         "utls": { "enabled": true, "fingerprint": "chrome" },
         "reality": {
           "enabled": true,
@@ -662,16 +658,45 @@ App 内新建配置，粘贴下面这段（替换 4 个占位符）。
     },
     { "type": "direct", "tag": "direct" }
   ],
-
   "route": {
-    "rules": [
-      { "geoip": ["private"], "outbound": "direct" },
-      { "domain_suffix": [".cn"], "outbound": "direct" },
-      { "geosite": ["cn"], "outbound": "direct" },
-      { "geoip": ["cn"], "outbound": "direct" }
+    "default_domain_resolver": "local",
+    "rule_set": [
+      {
+        "type": "remote",
+        "tag": "geoip-cn",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/geoip-cn.srs",
+        "download_detour": "proxy",
+        "update_interval": "7d"
+      }
     ],
-    "final": "vps",
+    "rules": [
+      { "action": "sniff" },
+      { "protocol": "dns", "action": "hijack-dns" },
+      { "protocol": "quic", "action": "reject" },
+      { "ip_is_private": true, "outbound": "direct" },
+      { "ip_cidr": ["17.0.0.0/8", "223.5.5.5/32", "114.114.114.114/32"], "outbound": "direct" },
+      {
+        "domain_suffix": [
+          ".cn",
+          "baidu.com", "qq.com", "weixin.qq.com", "wechat.com", "tencent.com", "gtimg.cn", "myqcloud.com",
+          "taobao.com", "tmall.com", "alicdn.com", "alipay.com", "aliyun.com", "1688.com",
+          "jd.com", "360buyimg.com", "pinduoduo.com", "yangkeduo.com",
+          "douyin.com", "iesdouyin.com", "snssdk.com", "toutiao.com", "bytedance.com", "byteimg.com", "zijieapi.com",
+          "bilibili.com", "bilivideo.com", "hdslb.com",
+          "xiaohongshu.com", "xhscdn.com", "weibo.com", "sinaimg.cn", "zhihu.com", "zhimg.com",
+          "163.com", "126.net", "netease.com", "meituan.com", "dianping.com", "didiglobal.com",
+          "icloud.com", "icloud-content.com", "mzstatic.com", "cdn-apple.com", "apple.com"
+        ],
+        "outbound": "direct"
+      },
+      { "rule_set": ["geoip-cn"], "outbound": "direct" }
+    ],
+    "final": "proxy",
     "auto_detect_interface": true
+  },
+  "experimental": {
+    "cache_file": { "enabled": true }
   }
 }
 ```
