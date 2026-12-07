@@ -191,7 +191,7 @@ python -c "import socket; [print(p, 'OPEN' if not socket.create_connection(('$VP
 1. 同步更新本机 `E:\antigravity\新加坡VPS代理修复\LOCAL_STATE.json` 与 `tmp\params.json`。
 2. 同步生成新版手机配置：
    - **Shadowrocket / Streisand（最稳）**：更新 `out\iphone-vless-uri.txt`（`vless://<UUID>@<IP>:443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=addons.mozilla.org&fp=chrome&pbk=<PUBLIC_KEY>&sid=<SHORT_ID>&type=tcp#%F0%9F%87%B8%F0%9F%87%AC%E6%96%B0%E5%8A%A0%E5%9D%A1-%E8%87%AA%E5%BB%BAVPS`）。
-   - **sing-box 1.14+**：更新 `out\iphone-singbox.json`（保留防 iOS 50MB 爆内存精简规则 + `cache_file` + 禁 QUIC + `strict_route: false`）。
+   - **sing-box 1.14+**：更新 `out\iphone-singbox.json`（核心避坑：`local` 用 `{ "type": "local", "tag": "local" }` 且 `dns.final: "local"` 避免国内 CDN 漏出海外；`route` 配 `default_network_strategy: "fallback"` 防 `pdp_ip0` 蜂窝网卡死；`quic -> reject` 必须放在国内 `direct` 规则之后；启用 `cache_file` 与 `strict_route: false`）。
 3. 运行一键六项验证：
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File E:\antigravity\新加坡VPS代理修复\src\verify_proxy.ps1

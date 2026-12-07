@@ -591,40 +591,29 @@ curl.exe -s --max-time 8 http://cip.cc | Select-Object -First 4
 
 **最实际的是第 1 条** —— sing-box 免费，注册外区 ID 后直接下载，不涉及付款。
 
-### B.3 sing-box 1.14+ 配置（防 iOS 50MB 爆内存 + 禁 QUIC 版）
+### B.3 sing-box 1.14+ 配置（防 `pdp_ip0` 超时 + 本地 DNS + 仅出境禁 QUIC 版）
 
 > **执行者注意：这一节只是模板。**
 > 交付时必须按 **第 10.1 节「成品 ①」** 的要求，把 4 个占位符替换成真实参数，输出一份**完整可粘贴的 JSON**。
 > **不要把带占位符的模板原样丢给用户。**
 > 若用户愿意使用 **Shadowrocket / Streisand**，优先给标准 `vless://` 链接，iOS 长期稳定性更高。
 
-App 内新建配置，粘贴下面这段（已移除 11 万条臃肿的 `geosite-cn.srs` 防止触发 iOS 50MB 杀进程，改用高频国内域名内联 + 仅 85KB 的 `geoip-cn.srs` 兜底，并开启 `cache_file` 与 `{ "protocol": "quic", "action": "reject" }`）：
+App 内新建配置，粘贴下面这段（已使用 `local` 原生系统 DNS + `dns.final: "local"` 防止国内 CDN 漏流；`default_network_strategy: "fallback"` 防止 `pdp_ip0` 蜂窝网卡死；`quic -> reject` 仅作用于出境流量，不误伤国内 App）：
 
 ```json
 {
   "log": { "level": "warn" },
   "dns": {
     "servers": [
-      { "type": "udp", "tag": "local", "server": "223.5.5.5" },
+      { "type": "local", "tag": "local" },
       { "type": "https", "tag": "remote", "server": "1.1.1.1", "detour": "proxy" }
     ],
     "rules": [
-      {
-        "domain_suffix": [
-          ".cn",
-          "baidu.com", "qq.com", "weixin.qq.com", "wechat.com", "tencent.com", "gtimg.cn", "myqcloud.com",
-          "taobao.com", "tmall.com", "alicdn.com", "alipay.com", "aliyun.com", "1688.com",
-          "jd.com", "360buyimg.com", "pinduoduo.com", "yangkeduo.com",
-          "douyin.com", "iesdouyin.com", "snssdk.com", "toutiao.com", "bytedance.com", "byteimg.com", "zijieapi.com",
-          "bilibili.com", "bilivideo.com", "hdslb.com",
-          "xiaohongshu.com", "xhscdn.com", "weibo.com", "sinaimg.cn", "zhihu.com", "zhimg.com",
-          "163.com", "126.net", "netease.com", "meituan.com", "dianping.com", "didiglobal.com",
-          "icloud.com", "icloud-content.com", "mzstatic.com", "cdn-apple.com", "apple.com"
-        ],
-        "server": "local"
-      }
+      { "rule_set": ["geosite-cn"], "server": "local" },
+      { "domain_suffix": [".cn", "apple.com", "icloud.com", "icloud-content.com", "mzstatic.com", "cdn-apple.com"], "server": "local" },
+      { "rule_set": ["geosite-geolocation-!cn"], "server": "remote" }
     ],
-    "final": "remote",
+    "final": "local",
     "cache_capacity": 4096
   },
   "inbounds": [
@@ -659,8 +648,27 @@ App 内新建配置，粘贴下面这段（已移除 11 万条臃肿的 `geosite
     { "type": "direct", "tag": "direct" }
   ],
   "route": {
+    "auto_detect_interface": true,
     "default_domain_resolver": "local",
+    "default_network_strategy": "fallback",
+    "default_fallback_delay": "300ms",
     "rule_set": [
+      {
+        "type": "remote",
+        "tag": "geosite-cn",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-cn.srs",
+        "download_detour": "proxy",
+        "update_interval": "7d"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-geolocation-!cn",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-geolocation-!cn.srs",
+        "download_detour": "proxy",
+        "update_interval": "7d"
+      },
       {
         "type": "remote",
         "tag": "geoip-cn",
@@ -673,27 +681,21 @@ App 内新建配置，粘贴下面这段（已移除 11 万条臃肿的 `geosite
     "rules": [
       { "action": "sniff" },
       { "protocol": "dns", "action": "hijack-dns" },
-      { "protocol": "quic", "action": "reject" },
       { "ip_is_private": true, "outbound": "direct" },
-      { "ip_cidr": ["17.0.0.0/8", "223.5.5.5/32", "114.114.114.114/32"], "outbound": "direct" },
+      { "ip_cidr": ["17.0.0.0/8"], "outbound": "direct" },
+      { "domain_suffix": [".cn", "icloud.com", "icloud-content.com", "mzstatic.com", "cdn-apple.com"], "outbound": "direct" },
+      { "rule_set": ["geosite-cn", "geoip-cn"], "outbound": "direct" },
+      { "protocol": "quic", "action": "reject" },
       {
-        "domain_suffix": [
-          ".cn",
-          "baidu.com", "qq.com", "weixin.qq.com", "wechat.com", "tencent.com", "gtimg.cn", "myqcloud.com",
-          "taobao.com", "tmall.com", "alicdn.com", "alipay.com", "aliyun.com", "1688.com",
-          "jd.com", "360buyimg.com", "pinduoduo.com", "yangkeduo.com",
-          "douyin.com", "iesdouyin.com", "snssdk.com", "toutiao.com", "bytedance.com", "byteimg.com", "zijieapi.com",
-          "bilibili.com", "bilivideo.com", "hdslb.com",
-          "xiaohongshu.com", "xhscdn.com", "weibo.com", "sinaimg.cn", "zhihu.com", "zhimg.com",
-          "163.com", "126.net", "netease.com", "meituan.com", "dianping.com", "didiglobal.com",
-          "icloud.com", "icloud-content.com", "mzstatic.com", "cdn-apple.com", "apple.com"
+        "ip_cidr": [
+          "91.108.4.0/22", "91.108.8.0/21", "91.108.16.0/21",
+          "91.108.56.0/22", "149.154.160.0/20", "185.76.151.0/24"
         ],
-        "outbound": "direct"
+        "outbound": "proxy"
       },
-      { "rule_set": ["geoip-cn"], "outbound": "direct" }
+      { "rule_set": ["geosite-geolocation-!cn"], "outbound": "proxy" }
     ],
-    "final": "proxy",
-    "auto_detect_interface": true
+    "final": "proxy"
   },
   "experimental": {
     "cache_file": { "enabled": true }
