@@ -379,8 +379,8 @@ Start-Process -FilePath 'D:\360\clash\Clash Verge\verge-mihomo.exe' -ArgumentLis
 | 2 | 出口 IP 是 VPS 的 | 同上 | `ip` 等于 VPS IP |
 | 3 | Google 能访问 | `curl.exe -x http://127.0.0.1:7899 -w "%{http_code}" -L https://www.google.com/` | `200`（**不是 429**） |
 | 4 | Anthropic API | `curl.exe -x http://127.0.0.1:7899 -w "%{http_code}" https://api.anthropic.com/v1/messages` | `405` 或 `401` |
-| 5 | 下载带宽 | `curl.exe -x http://127.0.0.1:7899 -o NUL -w "%{speed_download}" "https://speed.cloudflare.com/__down?bytes=10000000"` | **≥ 5 MB/s** |
-| 6 | 分流未破坏 | `curl.exe --max-time 8 http://cip.cc`（不走代理） | 显示本机真实国内 IP |
+| 5 | 下载带宽 | `curl.exe -x http://127.0.0.1:7899 -o NUL -w "%{speed_download}" "https://speed.cloudflare.com/__down?bytes=10000000"` | **最低可用 ≥ 1 MB/s**（CN2/优化线路理想 ≥ 5 MB/s；Vultr 普通直连白天约 1.7～3.4 MB/s、晚高峰约 0.6 MB/s） |
+| 6 | 分流未破坏 | `curl.exe -s --max-time 8 -x http://127.0.0.1:7899 http://cip.cc` 且 `curl.exe -s -o NUL --max-time 8 -x http://127.0.0.1:7899 -w "%{http_code}" https://www.baidu.com` | **走代理访问国内站仍命中 DIRECT**：`cip.cc` 返回本机真实国内 IP（非 VPS IP），且百度返回 `200` |
 
 **第 6 项特别重要**：加节点时容易改坏 `rules` 段，导致国内网站也走代理。
 
@@ -393,7 +393,7 @@ Start-Process -FilePath 'D:\360\clash\Clash Verge\verge-mihomo.exe' -ArgumentLis
 | SSH 连不上 | 防火墙拦了 / 密码错 / 商家还没开机 | 面板里看开机状态；用 VNC 控制台进去关 ufw |
 | `xray status` failed | JSON 语法 / 私钥填错 / 443 被占 | `journalctl -u xray -n 50` 看具体报错 |
 | 客户端连不上，日志显示 `handshake failed` | UUID / Public key / shortId 填错 | 四个值逐一核对，尤其私钥和公钥不能填反 |
-| 连上了但访问不了网站 | `dest` 伪装目标不可用 | 换 `www.apple.com:443` 重试 |
+| 连上了但访问不了网站 | `dest` 伪装目标不可用 | 换 `www.singtel.com:443` 重试（严禁换回 `www.microsoft.com` 或 `www.apple.com`） |
 | 能上网但很慢 | 线路差 / 没开 BBR | 确认 BBR 已开；换商家或换机房 |
 | Google 返回 429 | 新 IP 也被标记（少见） | 换 IP（Vultr 支持免费换）或等 24 小时 |
 | 国内网站也走代理了 | `rules` 段被改坏 | 对比备份的 `config.yaml.bak`，恢复 `GEOSITE,cn,DIRECT` 等规则 |
@@ -536,11 +536,12 @@ curl.exe -s -o NUL --max-time 20 -x $p -w "  gemini: %{http_code}`n" https://gen
 Write-Host "5) 下载带宽" -ForegroundColor Cyan
 $s = curl.exe -s -o NUL --max-time 30 -x $p -w "%{speed_download}" "https://speed.cloudflare.com/__down?bytes=10000000"
 Write-Host "  $([math]::Round([double]$s/1MB,2)) MB/s"
-Write-Host "6) 国内分流未坏（不走代理）" -ForegroundColor Cyan
-curl.exe -s --max-time 8 http://cip.cc | Select-Object -First 4
+Write-Host "6) 国内分流未坏（走代理访问国内站应命中 DIRECT）" -ForegroundColor Cyan
+curl.exe -s --max-time 8 -x $p http://cip.cc | Select-Object -First 4
+curl.exe -s -o NUL --max-time 8 -x $p -w "  proxy_baidu: %{http_code}`n" https://www.baidu.com
 ```
 
-**判定标准**：1 是 `SG`、2 是 `200`、3 是 `405/401`、4 是 `403`、5 ≥ `5 MB/s`、6 显示真实国内 IP。
+**判定标准**：1 是 `SG`、2 是 `200`、3 是 `405/401`、4 是 `403`、5 最低可用 `≥ 1 MB/s`（优化线路理想 `≥ 5 MB/s`）、6 走代理查 `cip.cc` 仍显示真实国内 IP（非 VPS IP）且百度 `200`。
 
 ---
 
@@ -718,7 +719,7 @@ UUID        你的 UUID
 传输        tcp
 TLS         开
 Reality     开
-ServerName  www.microsoft.com
+ServerName  addons.mozilla.org
 PublicKey   你的 Public key
 ShortId     你的 ShortId
 Flow        xtls-rprx-vision

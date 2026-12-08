@@ -20,6 +20,7 @@
 | 用途 | 本机路径 | 说明 |
 |---|---|---|
 | **真实凭据账本（首要读取）** | `E:\antigravity\新加坡VPS代理修复\LOCAL_STATE.json` | 含当前 VPS IP、SSH 密码、UUID、Reality 公私钥、ShortId、SNI（**勿上传公开 Git**） |
+| **急救与部署 Skill 仓库** | `E:\antigravity\新加坡VPS代理修复\skill-self-host-vps\` | 含本文件 `RESCUE_SKILL.md` 与 `SKILL.md`（公开 Gitee 仓库，**严禁提交密码/密钥**） |
 | **自救与部署脚本目录** | `E:\antigravity\新加坡VPS代理修复\src\` | 含 `setup_vps.py`、`probe_mihomo.py`、`verify_proxy.ps1`、`rescue_vps.py` |
 | **Vultr API 配置（可选）** | `E:\antigravity\新加坡VPS代理修复\config.env` | 若已填真实 `VULTR_API_KEY`，可直接调 `https://api.vultr.com/v2` 全自动换机 |
 | **客户端交付成品目录** | `E:\antigravity\新加坡VPS代理修复\out\` | 含 `iphone-singbox.json`、`iphone-vless-uri.txt`、`mihomo-node.yaml` |
@@ -196,4 +197,4 @@ python -c "import socket; [print(p, 'OPEN' if not socket.create_connection(('$VP
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File E:\antigravity\新加坡VPS代理修复\src\verify_proxy.ps1
    ```
-   确认出口 `country: SG`、`Google 200`、`Gemini 200`、`Claude 405/401`、国内直连 `200` 全部通过后收尾。
+   确认六项全过（统一口径）：出口 `country: SG`、`Google 200`、`Gemini 200`、`Claude 405/401`、**走代理查 `cip.cc` 仍返回真实国内 IP（非 VPS IP）且百度 `200`**、下载带宽最低可用线 **`≥ 1 MB/s`**（Vultr 普通直连白天约 `1.7～3.4 MB/s`，晚高峰可能降至 `~0.6 MB/s`；优化线路理想线 `≥ 5 MB/s`）。
