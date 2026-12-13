@@ -162,7 +162,7 @@ python -c "import socket; [print(p, 'OPEN' if not socket.create_connection(('$VP
 ### 4.3 电脑端 mihomo 安全更新（4/6/8 空格缩进 + `-t` 校验）
 
 1. 先在隔离端口 `17899` 跑 `python E:\antigravity\新加坡VPS代理修复\src\probe_mihomo.py` 验证握手。
-2. 备份 `D:\360\clash\mihomo\config.yaml`，在 `config.test.yaml`（UTF-8 **无 BOM**）中按精确缩进更新 `"🇸🇬新加坡-自建VPS"`（**注意必须带 `support-x25519mlkem768: true`**）：
+2. 备份 `D:\360\clash\mihomo\config.yaml`（**必须带时间戳独立备份**，如 `config.yaml.bak-YYYYMMDD-HHMM`，不得复用旧备份名），在 `config.test.yaml`（UTF-8 **无 BOM**）中按精确缩进更新 `"🇸🇬新加坡-自建VPS"`（**注意必须带 `support-x25519mlkem768: true`**；新增定向分流规则若需锁区，必须直接指 `"🇸🇬新加坡-自建VPS"` 单节点，不得指向含多国节点的大组）：
    ```yaml
    proxies:
        - name: "🇸🇬新加坡-自建VPS"
