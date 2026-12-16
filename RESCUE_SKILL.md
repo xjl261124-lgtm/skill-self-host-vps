@@ -75,6 +75,7 @@ python -c "import socket; [print(p, 'OPEN' if not socket.create_connection(('$VP
 | **Level 2：`22` 通、`443` 通** | IP 没被墙，是服务端 `xray` 挂了、时间漂移或本机/手机配置问题 | SSH 连上去查 `systemctl status xray`、`journalctl -u xray -n 30`、`timedatectl status`，重启或修正配置即可（**不用换机**） |
 | **Level 2：`22` 通、`443` 不通** | 可能是 `ufw` 没放行 443、`xray` 未监听，或 GFW 单封 443 | SSH 查 `ss -tlnp \| grep 443` 和 `ufw status`；若服务正常仍超时，说明单端口被封，按第 4 节换 IP |
 | **Level 2：`22` 和 `443` 全超时** | 若刚高并发触发 GFW 180 秒冷却，等 3 分钟复测会恢复；若超 5 分钟仍全超时（且用手机热点测也超时），说明 **IP 已被 GFW 彻底封死** | **必须换新机/新 IP**，按第 4 节执行 |
+| **能通但很慢**（Level 1/2 都正常，网页能开但 TTFB 1–3 s、下载 <1.5 MB/s） | 先 `ping $VPS_IP` 看 RTT/丢包、`tracert -d $VPS_IP` 看路由；RTT ~390 ms、丢包 20–30% 且经 `218.30.x`/`63.218.x`（PCCW）绕美 = 晚高峰国际出口拥堵，不是故障。查 `uptime`、`systemctl is-active xray hysteria-server`、服务器本机 `curl speed.cloudflare.com` 正常即服务器无恙 | 无可调参数：不要为此改 DNS（日志里 `no such host` 先用 1.1.1.1/8.8.8.8 交叉查，rcode=3 即域名已下线）也不要调低 hysteria2 申报带宽（实测 150 Mbps 申报 1.07 MB/s > 20 Mbps 0.82 > BBR 0.64）。电脑/手机切 `🇸🇬新加坡-自建VPS(hy2)`（晚高峰 VLESS 仅 ~0.1 MB/s），等 23:00 后复测 |
 
 ---
 
